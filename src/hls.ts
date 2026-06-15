@@ -28,53 +28,101 @@
 //    network strength over HTTP without any web socket connection.
 
 import path from "path";
-import fs from "fs";
-import type { FFmpegProcess } from "./types";
+import fs from "fs/promises";
 import { spawn } from "child_process";
 
+type QualityVersion = {
+    level: string,
+    resolution: string,
+    bitrate: number
+}
+
 const FFMPEG_BIN = process.env.FFMPEG_BIN ?? "ffmpeg";
-const SUPPORTED_QUALITY_VERSIONS = [
-    "1080p",
-    "720p",
-    "480p",
-    "360p"
+const OUTPUT_DIR = path.join(process.cwd(), "output");
+const SUPPORTED_QUALITY_VERSIONS: QualityVersion[] = [
+    { level: "1080p", resolution: "1920:1080", bitrate: 5000000 },
+    { level: "720p", resolution: "1280:720", bitrate: 2800000 },
+    { level: "480p", resolution: "854:480", bitrate: 1400000 },
+    { level: "360p", resolution: "640:360", bitrate: 800000 }
 ]
 
 // Create segments
-export function createSegments(inputVideoPath: string): FFmpegProcess {
-    // create the required output dirs
-    setupOutputDir();
-    const args = [
+export async function createSegments(inputVideoPath: string) {
+    const DEFAULT_ARGS = [
         "-y",
         "-i", inputVideoPath,
-        "-vf", "scale=1920:1080",
-        "-c:v", "h264",
-        "-b:v", "5000k",
+        "-c:v", "libx264",
         "-c:a", "aac",
         "-b:a", "128k",
         "-preset", "medium",
         "-hls_time", "6",
         "-hls_playlist_type", "vod",
-        "-hls_segment_filename", "output/1080p/segment_%03d.ts", "output/1080p/playlist.m3u8"
     ]
-    const proc = spawn(FFMPEG_BIN, args);
-    proc.stderr?.on("data", (chunk: Buffer) => {
-        process.stderr.write(`[ffmpeg] ${chunk.toString()}`);
-    });
-    return {
-        process: proc,
-        outputPath: ""
+    
+    for (const quality of SUPPORTED_QUALITY_VERSIONS) {
+        await createQualityVersionSegments(
+            quality.level,
+            [
+                ...DEFAULT_ARGS,
+                "-b:v", String(quality.bitrate),
+                "-vf", `scale=${quality.resolution}`,
+                "-hls_segment_filename",
+                path.join(OUTPUT_DIR, quality.level, "segment_%03d.ts"),
+                path.join(OUTPUT_DIR, quality.level, "playlist.m3u8")
+            ]
+        )
     }
+
+    // Create master playlist file
+    await createMaster()
 }
 
-function setupOutputDir() {
-    const outputDir = path.join(process.cwd(), "output");
-
-    for (const quality in SUPPORTED_QUALITY_VERSIONS) {
-        if (!fs.existsSync(`${outputDir}/${quality}`)) {
-            fs.mkdirSync(outputDir, {
-                recursive: true
-            });
-        }
+async function createQualityVersionSegments(
+    qualityLevel: string,
+    args: string[]
+): Promise<void> {
+    const outputDirPath = `${OUTPUT_DIR}/${qualityLevel}`;
+    const outputDirExists = await fs.exists(outputDirPath);
+    if (!outputDirExists) {
+        await fs.mkdir(outputDirPath, {
+            recursive: true
+        });
     }
+    return new Promise((resolve, reject) => {
+        const proc = spawn(FFMPEG_BIN, args);
+
+        proc.stderr?.on("data", (chunk: Buffer) => {
+            process.stderr.write(`[ffmpeg:${qualityLevel}] ${chunk.toString()}`);
+        });
+
+        proc.on("close", (code) => {
+            if (code === 0) {
+                resolve();
+            } else {
+                reject(new Error(`[ffmpeg:${qualityLevel}] FFmpeg process failed with code ${code}`));
+            }
+        });
+    });
+}
+
+async function createMaster() {
+    const masterPlaylist = `#EXTM3U
+
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p/playlist.m3u8
+
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p/playlist.m3u8
+
+#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480
+480p/playlist.m3u8
+
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+360p/playlist.m3u8
+`;
+
+    await fs.writeFile(
+        path.join(OUTPUT_DIR, "master.m3u8"),
+        masterPlaylist
+    );
 }

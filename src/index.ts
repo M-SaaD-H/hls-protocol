@@ -14,5 +14,5 @@ const videoPath = args[0];
 createSegments(videoPath);
 
 app.listen(3000, () => {
-    console.log("Server running on port 3000");
+    console.log("View your video file at: http://localhost:3000/videos/master.m3u8");
 });
