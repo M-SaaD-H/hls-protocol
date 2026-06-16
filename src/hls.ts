@@ -55,6 +55,11 @@ export async function createSegments(inputVideoPath: string) {
         "-c:a", "aac",
         "-b:a", "128k",
         "-preset", "medium",
+        "-r", "30",
+        "-g", "180",
+        "-keyint_min", "180",
+        "-sc_threshold", "0",
+        "-force_key_frames", "expr:gte(t,n_forced*6)",
         "-hls_time", "6",
         "-hls_playlist_type", "vod",
     ]
@@ -65,6 +70,8 @@ export async function createSegments(inputVideoPath: string) {
             [
                 ...DEFAULT_ARGS,
                 "-b:v", String(quality.bitrate),
+                "-maxrate", String(Math.floor(quality.bitrate * 1.2)),
+                "-bufsize", String(Math.floor(quality.bitrate * 1.5)),
                 "-vf", `scale=${quality.resolution}`,
                 "-hls_segment_filename",
                 path.join(OUTPUT_DIR, quality.level, "segment_%03d.ts"),
@@ -106,20 +113,14 @@ async function createQualityVersionSegments(
 }
 
 async function createMaster() {
-    const masterPlaylist = `#EXTM3U
-
-#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
-1080p/playlist.m3u8
-
-#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
-720p/playlist.m3u8
-
-#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480
-480p/playlist.m3u8
-
-#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
-360p/playlist.m3u8
-`;
+    let masterPlaylist = "#EXTM3U\n\n";
+    for (const quality of SUPPORTED_QUALITY_VERSIONS) {
+        const resolution = quality.resolution.replace(':', 'x');
+        // add +128000 for audio bitrate to total bandwidth
+        const bandwidth = quality.bitrate + 128000;
+        masterPlaylist += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},RESOLUTION=${resolution},CODECS="avc1.4d4028,mp4a.40.2"\n`;
+        masterPlaylist += `${quality.level}/playlist.m3u8\n\n`;
+    }
 
     await fs.writeFile(
         path.join(OUTPUT_DIR, "master.m3u8"),

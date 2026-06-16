@@ -7,6 +7,8 @@ app.use(
     "/videos",
     express.static(path.resolve("output"), {
         setHeaders(res, filePath) {
+            res.setHeader("Access-Control-Allow-Origin", "*");
+            
             if (filePath.endsWith(".ts")) {
                 res.setHeader(
                     "Cache-Control",
@@ -17,7 +19,7 @@ app.use(
             if (filePath.endsWith(".m3u8")) {
                 res.setHeader(
                     "Cache-Control",
-                    "public, max-age=60"
+                    "no-store"
                 );
             }
         }
