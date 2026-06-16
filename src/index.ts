@@ -11,8 +11,9 @@ if (!args[0]) {
 }
 const videoPath = args[0];
 
-createSegments(videoPath);
+await createSegments(videoPath);
 
 app.listen(3000, () => {
-    console.log("View your video file at: http://localhost:3000/videos/master.m3u8");
+    console.log("HLS stream:  http://localhost:3000/videos/master.m3u8");
+    console.log("Player UI:   http://localhost:3000/player.html");
 });

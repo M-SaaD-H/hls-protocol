@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HLS Player</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #111;
+      --surface: #1a1a1a;
+      --border: #2e2e2e;
+      --text: #f0f0f0;
+      --muted: #666;
+      --dim: #444;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+      gap: 20px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+
+    .header-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* Player */
+    .player-wrapper {
+      width: 100%;
+      max-width: 900px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      display: block;
+      background: #000;
+      max-height: 506px;
+    }
+
+    .controls {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--dim);
+      cursor: pointer;
+      position: relative;
+    }
+    .buffered-fill {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      background: #3a3a3a;
+      width: 0%;
+    }
+    .progress-fill {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      background: var(--text);
+      width: 0%;
+      transition: width 0.2s linear;
+    }
+
+    .time-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 80px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.1s;
+    }
+    button:hover { border-color: var(--muted); }
+
+    .vol-slider {
+      width: 72px;
+      height: 3px;
+      background: var(--dim);
+      outline: none;
+      cursor: pointer;
+    }
+    .vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 10px;
+      background: var(--text);
+      border-radius: 50%;
+    }
+
+    .spacer { flex: 1; }
+
+    .quality-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* Stats */
+    .stats-grid {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      border: 1px solid var(--border);
+    }
+
+    @media (max-width: 700px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .stat-card {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      border-right: 1px solid var(--border);
+    }
+    .stat-card:last-child { border-right: none; }
+
+    .stat-label {
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .stat-value {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bandwidth simulator */
+    .sim-panel {
+      width: 100%;
+      max-width: 900px;
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sim-title {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .sim-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .bw-slider {
+      flex: 1;
+      height: 3px;
+      background: var(--dim);
+      outline: none;
+      cursor: pointer;
+    }
+    .bw-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      background: var(--text);
+      border-radius: 50%;
+    }
+    .bw-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      min-width: 86px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-row span {
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    /* Log */
+    .log-panel {
+      width: 100%;
+      max-width: 900px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .log-header {
+      padding: 8px 14px;
+      font-size: 0.6rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .log-body {
+      padding: 8px;
+      height: 130px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 0.68rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .log-body::-webkit-scrollbar { width: 4px; }
+    .log-body::-webkit-scrollbar-thumb { background: var(--dim); }
+    .log-entry { color: var(--muted); padding: 1px 3px; }
+    .log-entry.upgrade { color: #bbb; }
+    .log-entry.downgrade { color: #888; }
+    .log-entry.info { color: var(--muted); }
+    .log-entry.warn { color: #999; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>HLS Player</h1>
+  <span class="header-sub">Adaptive Bitrate</span>
+</header>
+
+<div class="player-wrapper">
+  <video id="video" preload="none"></video>
+  <div class="controls">
+    <div class="progress-row">
+      <div class="progress-bar" id="progressBar">
+        <div class="buffered-fill" id="bufferedFill"></div>
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <span class="time-label" id="timeLabel">0:00 / 0:00</span>
+    </div>
+    <div class="btn-row">
+      <button id="playBtn">Play</button>
+      <input type="range" class="vol-slider" id="volSlider" min="0" max="1" step="0.05" value="1" />
+      <span class="spacer"></span>
+      <span class="quality-badge" id="qualityBadge">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <span class="stat-label">Quality</span>
+    <span class="stat-value" id="statQuality">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Est. Bandwidth</span>
+    <span class="stat-value" id="statBw">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Segment</span>
+    <span class="stat-value" id="statSeg">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Buffer Ahead</span>
+    <span class="stat-value" id="statBuf">0.0s</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Throttle</span>
+    <span class="stat-value" id="statDl">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Switches</span>
+    <span class="stat-value" id="statSwitches">0 ↑ / 0 ↓</span>
+  </div>
+</div>
+
+<div class="sim-panel">
+  <span class="sim-title">Network Throttle</span>
+  <div class="sim-row">
+    <input type="range" class="bw-slider" id="bwSlider" min="100" max="10000" step="100" value="10000" />
+    <span class="bw-label" id="bwLabel">10.0 Mbps</span>
+  </div>
+  <div class="preset-row">
+    <span>Presets</span>
+    <button onclick="setBW(200)">200 Kbps</button>
+    <button onclick="setBW(500)">500 Kbps</button>
+    <button onclick="setBW(1500)">1.5 Mbps</button>
+    <button onclick="setBW(3000)">3 Mbps</button>
+    <button onclick="setBW(6000)">6 Mbps</button>
+    <button onclick="setBW(10000)">10 Mbps</button>
+  </div>
+</div>
+
+<div class="log-panel">
+  <div class="log-header">ABR Event Log</div>
+  <div class="log-body" id="logBody"></div>
+</div>
+<script src="./script.js"></script>
+</body>
+</html>

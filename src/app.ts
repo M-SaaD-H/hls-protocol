@@ -3,6 +3,9 @@ import path from "path";
 
 export const app = express();
 
+// Serve the HLS player UI
+app.use(express.static(path.resolve("public")));
+
 app.use(
     "/videos",
     express.static(path.resolve("output"), {
